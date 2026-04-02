@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRISM — Visual Gallery</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --border: #222;
+    --text: #f0ede8;
+    --muted: #666;
+    --accent: #e8d5b0;
+    --accent2: #c9a96e;
+    --glow: rgba(201, 169, 110, 0.15);
+    --trans: 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.6;
+  }
+
+  /* HEADER */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    padding: 0 clamp(1.5rem, 5vw, 4rem);
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(10,10,10,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    text-shadow: 0 0 30px var(--glow);
+  }
+
+  .logo span {
+    color: var(--text);
+    opacity: 0.4;
+    font-size: 0.9rem;
+    letter-spacing: 0.3em;
+    margin-left: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    vertical-align: middle;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .count-badge {
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  /* FILTER BAR */
+  .filter-bar {
+    padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1.5rem, 5vw, 4rem) 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .filter-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-right: 0.5rem;
+  }
+
+  .filter-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 0.45rem 1.1rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: var(--trans);
+    border-radius: 2px;
+    text-transform: uppercase;
+  }
+
+  .filter-btn:hover {
+    border-color: var(--accent2);
+    color: var(--accent);
+    background: var(--glow);
+  }
+
+  .filter-btn.active {
+    background: var(--accent2);
+    border-color: var(--accent2);
+    color: #0a0a0a;
+    font-weight: 500;
+  }
+
+  /* GALLERY GRID */
+  .gallery-wrap {
+    padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1.5rem, 5vw, 4rem);
+  }
+
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+    gap: 2px;
+  }
+
+  /* Masonry-like varied sizes */
+  .gallery-item:nth-child(5n+1) { grid-row: span 2; }
+  .gallery-item:nth-child(7n+3) { grid-column: span 2; }
+
+  @media (max-width: 600px) {
+    .gallery-item:nth-child(5n+1),
+    .gallery-item:nth-child(7n+3) {
+      grid-row: span 1;
+      grid-column: span 1;
+    }
+  }
+
+  .gallery-item {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    aspect-ratio: 1;
+    background: var(--surface);
+  }
+
+  .gallery-item:nth-child(5n+1) { aspect-ratio: auto; }
+
+  .gallery-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94), filter 0.5s ease;
+    filter: saturate(0.85) brightness(0.9);
+  }
+
+  .gallery-item:hover img {
+    transform: scale(1.06);
+    filter: saturate(1.1) brightness(1);
+  }
+
+  /* Item overlay */
+  .item-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.75) 0%, transparent 50%);
+    opacity: 0;
+    transition: var(--trans);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 1.25rem;
+  }
+
+  .gallery-item:hover .item-overlay { opacity: 1; }
+
+  .item-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    transform: translateY(8px);
+    transition: transform 0.4s ease 0.05s;
+  }
+
+  .item-cat {
+    font-size: 0.68rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: rgba(240,237,232,0.5);
+    transform: translateY(8px);
+    transition: transform 0.4s ease;
+  }
+
+  .gallery-item:hover .item-title,
+  .gallery-item:hover .item-cat {
+    transform: translateY(0);
+  }
+
+  /* Corner tag */
+  .item-tag {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(10,10,10,0.8);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    backdrop-filter: blur(8px);
+  }
+
+  /* Expand icon */
+  .item-expand {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.7);
+    opacity: 0;
+    width: 48px;
+    height: 48px;
+    border: 1.5px solid var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    color: var(--accent);
+  }
+
+  .gallery-item:hover .item-expand {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  /* Filter fade animation */
+  .gallery-item {
+    animation: fadeInUp 0.5s ease forwards;
+    opacity: 0;
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .gallery-item.hidden {
+    display: none;
+  }
+
+  /* LIGHTBOX */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+
+  .lightbox.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .lb-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(5,5,5,0.96);
+    backdrop-filter: blur(24px);
+  }
+
+  .lb-content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 90vw;
+    max-height: 90vh;
+    width: 100%;
+  }
+
+  .lb-img-wrap {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: 0 0 80px rgba(201,169,110,0.08);
+  }
+
+  .lb-img-wrap img {
+    display: block;
+    max-width: 85vw;
+    max-height: 72vh;
+    object-fit: contain;
+    transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  .lb-img-wrap img.transitioning {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+
+  .lb-info {
+    padding: 1.25rem 0.5rem 0;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .lb-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+
+  .lb-meta {
+    text-align: right;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+    line-height: 1.8;
+  }
+
+  /* Nav buttons */
+  .lb-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(20,20,20,0.8);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    backdrop-filter: blur(8px);
+    z-index: 2;
+  }
+
+  .lb-nav:hover {
+    background: var(--accent2);
+    border-color: var(--accent2);
+    color: #0a0a0a;
+  }
+
+  .lb-prev { left: clamp(-60px, -5vw, -70px); }
+  .lb-next { right: clamp(-60px, -5vw, -70px); }
+
+  @media (max-width: 700px) {
+    .lb-prev { left: 8px; bottom: -70px; top: auto; transform: none; }
+    .lb-next { right: 8px; bottom: -70px; top: auto; transform: none; }
+    .lb-img-wrap img { max-width: 95vw; max-height: 60vh; }
+  }
+
+  /* Close button */
+  .lb-close {
+    position: absolute;
+    top: -50px;
+    right: 0;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    font-size: 1.2rem;
+  }
+
+  .lb-close:hover { border-color: var(--accent2); color: var(--accent); }
+
+  /* Counter */
+  .lb-counter {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3rem;
+    letter-spacing: 0.05em;
+    color: rgba(240,237,232,0.06);
+    position: absolute;
+    bottom: -2rem;
+    left: 0;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* Filter chip for category in lightbox */
+  .lb-cat {
+    display: inline-block;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    margin-bottom: 0.3rem;
+  }
+
+  /* Thumbnail strip */
+  .lb-thumbs {
+    display: flex;
+    gap: 6px;
+    margin-top: 1rem;
+    overflow-x: auto;
+    max-width: 85vw;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .lb-thumb {
+    flex-shrink: 0;
+    width: 54px;
+    height: 54px;
+    object-fit: cover;
+    opacity: 0.35;
+    cursor: pointer;
+    transition: opacity 0.2s, outline 0.2s;
+    border: 1px solid transparent;
+  }
+
+  .lb-thumb.active { opacity: 1; border-color: var(--accent2); }
+  .lb-thumb:hover { opacity: 0.7; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    display: none;
+    text-align: center;
+    padding: 5rem 2rem;
+    color: var(--muted);
+  }
+
+  .empty-state.visible { display: block; }
+
+  .empty-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.3;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">PRISM <span>Gallery</span></div>
+  <div class="header-right">
+    <span class="count-badge" id="count-display">— items</span>
+  </div>
+</header>
+
+<div class="filter-bar">
+  <span class="filter-label">Filter</span>
+  <button class="filter-btn active" data-filter="all">All</button>
+  <button class="filter-btn" data-filter="nature">Nature</button>
+  <button class="filter-btn" data-filter="architecture">Architecture</button>
+  <button class="filter-btn" data-filter="portrait">Portrait</button>
+  <button class="filter-btn" data-filter="abstract">Abstract</button>
+  <button class="filter-btn" data-filter="cityscape">Cityscape</button>
+</div>
+
+<div class="gallery-wrap">
+  <div class="gallery-grid" id="gallery"></div>
+  <div class="empty-state" id="empty-state">
+    <div class="empty-icon">◇</div>
+    <p>No images in this category yet.</p>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+  <div class="lb-backdrop" id="lb-backdrop"></div>
+  <div class="lb-content">
+    <button class="lb-close" id="lb-close" aria-label="Close">✕</button>
+    <div class="lb-img-wrap">
+      <button class="lb-nav lb-prev" id="lb-prev" aria-label="Previous">←</button>
+      <img id="lb-img" src="" alt="">
+      <button class="lb-nav lb-next" id="lb-next" aria-label="Next">→</button>
+    </div>
+    <div class="lb-info">
+      <div>
+        <div class="lb-cat" id="lb-cat"></div>
+        <div class="lb-title" id="lb-title"></div>
+      </div>
+      <div class="lb-meta" id="lb-meta"></div>
+    </div>
+    <div class="lb-thumbs" id="lb-thumbs"></div>
+    <div class="lb-counter" id="lb-counter"></div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const images = [
+  { id: 1,  src: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&q=80', title: 'Alpine Silence',      cat: 'nature',       loc: 'Swiss Alps',      year: '2024' },
+  { id: 2,  src: 'https://images.unsplash.com/photo-1486325212027-8081e485255e?w=800&q=80', title: 'Glass Facade',       cat: 'architecture', loc: 'New York',        year: '2023' },
+  { id: 3,  src: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=800&q=80', title: 'Golden Hour',        cat: 'portrait',     loc: 'Studio',          year: '2024' },
+  { id: 4,  src: 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=800&q=80', title: 'Chromatic Drift',    cat: 'abstract',     loc: 'Digital',         year: '2024' },
+  { id: 5,  src: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=800&q=80', title: 'Night Grid',         cat: 'cityscape',    loc: 'Hong Kong',       year: '2023' },
+  { id: 6,  src: 'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=800&q=80', title: 'Emerald Canopy',     cat: 'nature',       loc: 'Amazon, Brazil',  year: '2023' },
+  { id: 7,  src: 'https://images.unsplash.com/photo-1467803738586-46b7eb7b16a1?w=800&q=80', title: 'Brutalist Lines',    cat: 'architecture', loc: 'Berlin',          year: '2024' },
+  { id: 8,  src: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&q=80', title: 'Still Frame',        cat: 'portrait',     loc: 'London',          year: '2024' },
+  { id: 9,  src: 'https://images.unsplash.com/photo-1518020382113-a7e8fc38eac9?w=800&q=80', title: 'Fluid Geometry',     cat: 'abstract',     loc: 'Digital',         year: '2023' },
+  { id: 10, src: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=800&q=80', title: 'Urban Pulse',        cat: 'cityscape',    loc: 'Chicago',         year: '2024' },
+  { id: 11, src: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=800&q=80', title: 'First Light',        cat: 'nature',       loc: 'Iceland',         year: '2023' },
+  { id: 12, src: 'https://images.unsplash.com/photo-1449157291145-7efd050a4d0e?w=800&q=80', title: 'Arch & Shadow',      cat: 'architecture', loc: 'Rome',            year: '2023' },
+  { id: 13, src: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=800&q=80', title: 'Soft Gaze',          cat: 'portrait',     loc: 'Paris',           year: '2024' },
+  { id: 14, src: 'https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d?w=800&q=80', title: 'Waveform',            cat: 'abstract',     loc: 'Digital',         year: '2024' },
+  { id: 15, src: 'https://images.unsplash.com/photo-1534430480872-3498386e7856?w=800&q=80', title: 'Neon Rain',          cat: 'cityscape',    loc: 'Tokyo',           year: '2023' },
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let currentFilter = 'all';
+let currentIndex  = 0;
+let filteredImages = [...images];
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function getFiltered() {
+  return currentFilter === 'all'
+    ? images
+    : images.filter(i => i.cat === currentFilter);
+}
+
+// ── RENDER GALLERY ────────────────────────────────────────────────────────────
+function renderGallery() {
+  const grid = $('gallery');
+  const empty = $('empty-state');
+  filteredImages = getFiltered();
+
+  grid.innerHTML = '';
+
+  if (filteredImages.length === 0) {
+    empty.classList.add('visible');
+    $('count-display').textContent = '0 items';
+    return;
+  }
+
+  empty.classList.remove('visible');
+  $('count-display').textContent = `${filteredImages.length} item${filteredImages.length !== 1 ? 's' : ''}`;
+
+  filteredImages.forEach((img, idx) => {
+    const item = document.createElement('div');
+    item.className = 'gallery-item';
+    item.style.animationDelay = `${idx * 0.04}s`;
+    item.dataset.index = idx;
+
+    item.innerHTML = `
+      <img src="${img.src}" alt="${img.title}" loading="lazy">
+      <div class="item-overlay">
+        <div class="item-cat">${img.cat}</div>
+        <div class="item-title">${img.title}</div>
+      </div>
+      <div class="item-tag">${img.year}</div>
+      <div class="item-expand">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M1 1h4M1 1v4M13 1h-4M13 1v4M1 13h4M1 13v-4M13 13h-4M13 13v-4"/>
+        </svg>
+      </div>
+    `;
+
+    item.addEventListener('click', () => openLightbox(idx));
+    grid.appendChild(item);
+  });
+}
+
+// ── FILTER ────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderGallery();
+  });
+});
+
+// ── LIGHTBOX ──────────────────────────────────────────────────────────────────
+function openLightbox(idx) {
+  currentIndex = idx;
+  updateLightbox(false);
+  $('lightbox').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  buildThumbs();
+}
+
+function closeLightbox() {
+  $('lightbox').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function updateLightbox(animate = true) {
+  const img = filteredImages[currentIndex];
+  const lbImg = $('lb-img');
+
+  if (animate) {
+    lbImg.classList.add('transitioning');
+    setTimeout(() => {
+      lbImg.src = img.src;
+      lbImg.alt = img.title;
+      lbImg.classList.remove('transitioning');
+    }, 280);
+  } else {
+    lbImg.src = img.src;
+    lbImg.alt = img.title;
+  }
+
+  $('lb-title').textContent = img.title;
+  $('lb-cat').textContent   = img.cat;
+  $('lb-meta').innerHTML    = `${img.loc}<br>${img.year}`;
+  $('lb-counter').textContent = `${String(currentIndex + 1).padStart(2, '0')} / ${String(filteredImages.length).padStart(2, '0')}`;
+
+  // Update active thumb
+  document.querySelectorAll('.lb-thumb').forEach((t, i) => {
+    t.classList.toggle('active', i === currentIndex);
+  });
+  const activeThumb = document.querySelector('.lb-thumb.active');
+  if (activeThumb) activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+}
+
+function buildThumbs() {
+  const strip = $('lb-thumbs');
+  strip.innerHTML = '';
+  filteredImages.forEach((img, idx) => {
+    const thumb = document.createElement('img');
+    thumb.className = 'lb-thumb' + (idx === currentIndex ? ' active' : '');
+    thumb.src = img.src.replace('w=800', 'w=100');
+    thumb.alt = img.title;
+    thumb.addEventListener('click', () => {
+      currentIndex = idx;
+      updateLightbox(true);
+    });
+    strip.appendChild(thumb);
+  });
+}
+
+function navigate(dir) {
+  currentIndex = (currentIndex + dir + filteredImages.length) % filteredImages.length;
+  updateLightbox(true);
+}
+
+$('lb-prev').addEventListener('click', () => navigate(-1));
+$('lb-next').addEventListener('click', () => navigate(1));
+$('lb-close').addEventListener('click', closeLightbox);
+$('lb-backdrop').addEventListener('click', closeLightbox);
+
+// Keyboard navigation
+document.addEventListener('keydown', e => {
+  if (!$('lightbox').classList.contains('open')) return;
+  if (e.key === 'ArrowLeft')  navigate(-1);
+  if (e.key === 'ArrowRight') navigate(1);
+  if (e.key === 'Escape')     closeLightbox();
+});
+
+// Swipe support
+let touchX = 0;
+$('lightbox').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+$('lightbox').addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - touchX;
+  if (Math.abs(dx) > 50) navigate(dx < 0 ? 1 : -1);
+}, { passive: true });
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+renderGallery();
+</script>
+</body>
+</html>
